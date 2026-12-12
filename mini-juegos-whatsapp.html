@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mini Juegos para WhatsApp</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    color: #333;
+    touch-action: manipulation;
+  }
+  .screen { display: none; flex-direction: column; align-items: center; padding: 10px; width: 100%; }
+  .screen.active { display: flex; }
+  header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.18);
+    color: white;
+    border-radius: 0 0 22px 22px;
+    margin-bottom: 12px;
+    font-weight: 800;
+    font-size: 1.05rem;
+    backdrop-filter: blur(6px);
+    border-bottom: 4px solid rgba(255,255,255,0.3);
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.25);
+    border: none;
+    color: white;
+    font-size: 1.6rem;
+    border-radius: 12px;
+    padding: 6px 14px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  h1 { font-size: 1.9rem; margin: 10px 0 4px; color: white; text-shadow: 0 2px 8px rgba(0,0,0,0.35); text-align: center; line-height: 1.2; }
+  p.subtitle { color: #eef2ff; text-align: center; margin-bottom: 18px; font-size: 1rem; text-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 440px; }
+  .game-card {
+    background: white;
+    border: none;
+    border-radius: 18px;
+    padding: 20px 10px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #667eea;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+    transition: transform 0.08s;
+  }
+  .game-card:active { transform: scale(0.95); background: #f5f7ff; }
+  .share-btn {
+    margin-top: 18px;
+    background: #25D366;
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 16px 24px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+    max-width: 360px;
+    box-shadow: 0 6px 16px rgba(37,211,102,0.45);
+  }
+  .share-btn:active { background: #1ebe57; }
+
+  /* Canvases y áreas de juego */
+  .game-canvas {
+    background: #ffffff;
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    width: 100%;
+    max-width: 420px;
+    display: block;
+    touch-action: none;
+  }
+  .status-bar {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 800;
+    color: white;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    margin-bottom: 8px;
+    font-size: 1rem;
+    letter-spacing: 0.3px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+    width: 100%;
+    max-width: 420px;
+  }
+  .ctrl-btn {
+    background: white;
+    border: 3px solid #667eea;
+    border-radius: 16px;
+    padding: 16px 4px;
+    font-size: 1.7rem;
+    cursor: pointer;
+    color: #667eea;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .ctrl-btn:active { background: #eef2ff; border-color: #5568d3; }
+
+  /* Sopa de letras */
+  .sopa-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 5px;
+    width: 100%;
+    max-width: 380px;
+    aspect-ratio: 1 / 1;
+    background: #95a5a6;
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 10px;
+  }
+  .sopa-cell {
+    background: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 1.15rem;
+    color: #444;
+    aspect-ratio: 1 / 1;
+    user-select: none;
+    touch-action: none;
+  }
+  .sopa-cell.selected { background: #667eea; color: white; }
+  .sopa-cell.found { background: #27ae60; color: white; pointer-events: none; }
+  .sopa-actions { display: flex; gap: 10px; width: 100%; max-width: 420px; margin-bottom: 10px; }
+  .btn {
+    border: none;
+    border-radius: 14px;
+    padding: 14px 18px;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex: 1;
+  }
+  .btn-primary { background: #667eea; color: white; }
+  .btn-success { background: #27ae60; color: white; }
+  .btn-warning { background: #e67e22; color: white; }
+  .btn:active { opacity: 0.85; }
+  .word-list {
+    width: 100%;
+    max-width: 420px;
+    margin-top: 8px;
+    font-size: 0.92rem;
+    color: white;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    line-height: 1.7;
+    text-align: center;
+  }
+
+  /* Lúcete */
+  .lucete-area {
+    width: 100%;
+    max-width: 390px;
+    height: 420px;
+    background: #2c3e50;
+    border-radius: 18px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 5px solid #34495e;
+  }
+  .target {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    background: #e74c3c;
+    border-radius: 50%;
+    box-shadow: 0 0 16px rgba(0,0,0,0.5);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 900;
+    font-size: 1.3rem;
+    user-select: none;
+  }
+  .target:active { transform: scale(0.78); background: #c0392b; }
+</style>
+</head>
+<body>
+<section id="home" class="screen active">
+  <h1>🎮 Mini Juegos</h1>
+  <p class="subtitle">Diviértete en WhatsApp sin internet</p>
+  <div class="menu-grid">
+    <button class="game-card" onclick="startGame('orca')">🐋 La Oca Pezca</button>
+    <button class="game-card" onclick="startGame('laberinto')">🌀 Laberinto</button>
+    <button class="game-card" onclick="startGame('sopa')">🔤 Sopa de Letras</button>
+    <button class="game-card" onclick="startGame('lucete')">⚡ Lúcete</button>
+  </div>
+  <button class="share-btn" onclick="shareGame()">📤 Compartir por WhatsApp</button>
+</section>
+
+<!-- La Oca Pezca -->
+<section id="screen-orca" class="screen">
+  <header>
+    <button class="back-btn" onclick="showHome()">↩</button>
+    <div>🐋 La Oca Pezca</div>
+    <div class="status-bar" id="orcaStatus">Puntos: 0 | Vidas: ❤️❤️❤️</div>
+  </header>
+  <canvas id="orcaCanvas" class="game-canvas"></canvas>
+  <div class="controls">
+    <button class="ctrl-btn" ontouchstart="orcaSetDir(-1)" ontouchend="orcaSetDir(0)">◀</button>
+    <button class="ctrl-btn" onclick="orcaSpawn()">Pezcar</button>
+    <button class="ctrl-btn" ontouchstart="orcaSetDir(1)" ontouchend="orcaSetDir(0)">▶</button>
+  </div>
+</section>
+
+<!-- Laberinto -->
+<section id="screen-lab" class="screen">
+  <header>
+    <button class="back-btn" onclick="showHome()">↩</button>
+    <div>🌀 Laberinto</div>
+    <div id="labStatus">Llega al punto rojo</div>
+  </header>
+  <canvas id="labCanvas" class="game-canvas"></canvas>
+  <div class="controls">
+    <div></div>
+    <button class="ctrl-btn" onclick="labMove(-1,0)">▲</button>
+    <div></div>
+    <button class="ctrl-btn" onclick="labMove(0,-1)">◀</button>
+    <button class="ctrl-btn" style="opacity:0;pointer-events:none;"></button>
+    <button class="ctrl-btn" onclick="labMove(0,1)">▶</button>
+    <div></div>
+    <button class="ctrl-btn" onclick="labMove(1,0)">▼</button>
+    <div></div>
+  </div>
+</section>
+
+<!-- Sopa de Letras -->
+<section id="screen-sopa" class="screen">
+  <header>
+    <button class="back-btn" onclick="showHome()">↩</button>
+    <div>🔤 Sopa de Letras</div>
+    <div class="status-bar" id="sopaStatus">Encontradas: 0/10</div>
+  </header>
+  <div id="sopaGrid" class="sopa-grid"></div>
+  <div class="sopa-actions">
+    <button class="btn btn-warning" onclick="sopaCheck()">✔ Comprobar</button>
+    <button class="btn btn-primary" onclick="sopaReset()">🔄 Limpiar</button>
+  </div>
+  <div class="word-list" id="sopaList"></div>
+</section>
+
+<!-- Lúcete -->
+<section id="screen-lucete" class="screen">
+  <header>
+    <button class="back-btn" onclick="showHome()">↩</button>
+    <div>⚡ Lúcete</div>
+    <div class="status-bar" id="luceteStatus">Tiempo: 60 | Puntos: 0</div>
+  </header>
+  <div id="luceteArea" class="lucete-area"></div>
+  <div class="status-bar" id="luceteResult"></div>
+  <button class="btn btn-primary" style="width:100%;max-width:420px;margin:0 auto 10px;" onclick="luceteStart()">▶ Iniciar juego</button>
+</section>
+
+<script>
+/* ====================== NAVEGACIÓN ====================== */
+function showHome(){
+  showScreen('home');
+}
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const el=document.getElementById(id);
+  if(el) el.classList.add('active');
+  stopAllGames();
+  if(id==='screen-orca') initOrca();
+  else if(id==='screen-lab') initLab();
+  else if(id==='screen-sopa') initSopa();
+  else if(id==='screen-lucete') initLuceteUI();
+}
+function startGame(name){ showScreen('screen-'+name); }
+function stopAllGames(){
+  if(typeof orca !== 'undefined'){ orca.running=false; if(orca.raf) cancelAnimationFrame(orca.raf); }
+  if(typeof lab !== 'undefined'){ lab.running=false; }
+  if(typeof lucete !== 'undefined'){ lucete.running=false; if(lucete.interval) clearInterval(lucete.interval); }
+}
+
+function shareGame(){
+  const text="¡Juega a estos mini juegos! 🎮 Descarga este archivo HTML y ábrelo en tu móvil: La Oca Pezca, Laberinto, Sopa de Letras y Lúcete.";
+  if(navigator.share){
+    navigator.share({title:'Mini Juegos', text:text, url:window.location.href}).catch(()=>{});
+  } else {
+    alert('Envía este archivo HTML por WhatsApp o copia el enlace de esta página para compartirlo.');
+  }
+}
+
+window.addEventListener('resize',()=>{
+  const orcaC=document.getElementById('orcaCanvas');
+  const labC=document.getElementById('labCanvas');
+  if(orcaC && orca.running){ resizeCanvas(orcaC); }
+  if(labC && lab.running){ resizeCanvas(labC); drawLab(); }
+});
+
+function resizeCanvas(c){ c.width=c.clientWidth; c.height=c.clientHeight; }
+
+/* ====================== JUEGO 1: LA OCA PESCA ====================== */
+let orca={running:false,dir:0,x:0,score:0,lives:3,fish:[],lastSpawn:0,lastTime:0,raf:null};
+function initOrca(){
+  const c=document.getElementById('orcaCanvas');
+  if(!c) return;
+  resizeCanvas(c);
+  orca.x=c.width/2;
+  orca.score=0; orca.lives=3; orca.fish=[]; orca.dir=0; orca.running=true;
+  orca.lastSpawn=0; orca.lastTime=performance.now();
+  updateOrcaStatus();
+  orca.raf=requestAnimationFrame(orcaLoop);
+}
+function orcaLoop(t){
+  if(!orca.running) return;
+  const dt=t-orca.lastTime;
+  orca.lastTime=t;
+
+  orca.x += orca.dir * (dt * 0.22);
+  const c=document.getElementById('orcaCanvas');
+  orca.x=Math.max(26, Math.min(c.width-26, orca.x));
+
+  orca.lastSpawn += dt;
+  const spawnDelay = Math.max(500, 900 - orca.score * 12);
+  if(orca.lastSpawn > spawnDelay){
+    spawnFish();
+    orca.lastSpawn = 0;
+  }
+
+  for(let i=orca.fish.length-1; i>=0; i--){
+    const f=orca.fish[i];
+    f.y += f.speed * (dt * 0.0012);
+    const dx=f.x-orca.x;
+    const dy=f.y-(c.height-42);
+    if(Math.abs(dx)<26 && Math.abs(dy)<26){
+      orca.score++;
+      orca.fish.splice(i,1);
+      updateOrcaStatus();
+      continue;
+    }
+    if(f.y > c.height){
+      orca.fish.splice(i,1);
+      orca.lives--;
+      updateOrcaStatus();
+      if(orca.lives<=0){ endOrca('¡Te quedaste sin vidas!'); return; }
+    }
+  }
+
+  drawOrca(c);
+  orca.raf=requestAnimationFrame(orcaLoop);
+}
+function spawnFish(){
+  const c=document.getElementById('orcaCanvas');
+  orca.fish.push({
+    x: 26 + Math.random() * (c.width - 52),
+    y: -30,
+    speed: 1.8 + Math.random() * 2.2 + orca.score * 0.08
+  });
+}
+function drawOrca(c){
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.fillStyle='#e0f7fa';
+  ctx.fillRect(0,c.height-120,c.width,120);
+  ctx.fillStyle='#b2ebf2';
+  ctx.fillRect(0,c.height-110,c.width,110);
+  ctx.fillStyle='#ff7043';
+  for(const f of orca.fish){
+    ctx.beginPath();
+    ctx.ellipse(f.x, f.y, 13, 7, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#333';
+    ctx.beginPath(); ctx.arc(f.x+5, f.y-2, 2.2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ff7043';
+  }
+  ctx.fillStyle='#263238';
+  ctx.beginPath();
+  ctx.arc(orca.x, c.height-40, 22, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#ffffff';
+  ctx.beginPath(); ctx.arc(orca.x+8, c.height-45, 5.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.arc(orca.x+10, c.height-45, 2.2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#37474f';
+  ctx.beginPath(); ctx.arc(orca.x-16, c.height-30, 12, 0, Math.PI); ctx.fill();
+}
+function orcaSetDir(d){ orca.dir=d; }
+function orcaSpawn(){ spawnFish(); }
+function updateOrcaStatus(){
+  document.getElementById('orcaStatus').textContent = `Puntos: ${orca.score} | Vidas: ${'❤️'.repeat(orca.lives)}`;
+}
+function endOrca(msg){
+  orca.running=false;
+  if(orca.raf) cancelAnimationFrame(orca.raf);
+  alert(msg + '\nPuntuación: ' + orca.score);
+  showHome();
+}
+
+/* ====================== JUEGO 2: LABERINTO ====================== */
+const labMap=[
+ [1,1,1,1,1,1,1,1,1,1,1],
+ [1,0,0,0,1,0,1,0,0,0,1],
+ [1,0,1,0,1,0,1,0,1,0,1],
+ [1,0,1,0,0,0,1,0,1,0,1],
+ [1,1,1,0,1,1,1,0,1,0,1],
+ [1,0,0,0,1,0,0,0,0,0,1],
+ [1,0,1,1,1,0,1,1,1,0,1],
+ [1,0,0,0,0,0,0,0,1,0,1],
+ [1,1,1,1,1,1,1,0,1,0,1],
+ [1,0,0,0,0,0,0,0,0,0,1],
+ [1,1,1,1,1,1,1,1,1,1,1]
+];
+let lab={running:false,pos:{r:1,c:1},goal:{r:9,c:9}};
+function initLab(){
+  const c=document.getElementById('labCanvas');
+  if(!c) return;
+  resizeCanvas(c);
+  lab.pos={r:1,c:1};
+  lab.running=true;
+  drawLab();
+}
+function drawLab(){
+  const c=document.getElementById('labCanvas');
+  const ctx=c.getContext('2d');
+  const cs=Math.min(c.width/11, c.height/11);
+  ctx.clearRect(0,0,c.width,c.height);
+  for(let r=0;r<11;r++){
+    for(let cc=0;cc<11;cc++){
+      if(labMap[r][cc]===1){
+        ctx.fillStyle='#2c3e50';
+        ctx.fillRect(cc*cs, r*cs, cs, cs);
+      } else {
+        ctx.fillStyle='#fdfefe';
+        ctx.fillRect(cc*cs, r*cs, cs, cs);
+        ctx.strokeStyle='#cfd8dc';
+        ctx.strokeRect(cc*cs, r*cs, cs, cs);
+      }
+    }
+  }
+  ctx.fillStyle='#e74c3c';
+  ctx.beginPath();
+  ctx.arc(lab.goal.c*cs+cs/2, lab.goal.r*cs+cs/2, cs*0.34, 0, Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#2ecc71';
+  ctx.beginPath();
+  ctx.arc(lab.pos.c*cs+cs/2, lab.pos.r*cs+cs/2, cs*0.28, 0, Math.PI*2);
+  ctx.fill();
+}
+function labMove(dr,dc){
+  if(!lab.running) return;
+  const nr=lab.pos.r+dr, nc=lab.pos.c+dc;
+  if(nr<0||nr>=11||nc<0||nc>=11||labMap[nr][nc]===1) return;
+  lab.pos={r:nr,c:nc};
+  drawLab();
+  if(nr===lab.goal.r && nc===lab.goal.c){
+    lab.running=false;
+    setTimeout(()=>{ alert('¡Ganaste el laberinto! 🎉'); showHome(); }, 120);
+  }
+}
+
+/* ====================== JUEGO 3: SOPA DE LETRAS ====================== */
+const SopaWords=['AMOR','SOL','MAR','LUZ','PAZ','GATO','PERRO','CIELO','FLOR','PAN'];
+let sopa={grid:[],placed:[],selected:[],foundWords:[]};
+function initSopa(){
+  const N=10;
+  sopa.grid=[]; sopa.placed=[]; sopa.selected=[]; sopa.foundWords=[];
+  for(let r=0;r<N;r++){
+    let row=[];
+    for(let c=0;c<N;c++) row.push(String.fromCharCode(65+Math.floor(Math.random()*26)));
+    sopa.grid.push(row);
+  }
+  for(const w of SopaWords){
+    placeWord(w);
+  }
+  sopaRender();
+  updateSopaUI();
+}
+function placeWord(w){
+  const N=10;
+  const dirs=[[0,1],[1,0]];
+  for(let tries=0;tries<120;tries++){
+    const d=dirs[Math.floor(Math.random()*2)];
+    let r,c;
+    if(d[0]===0){ r=Math.floor(Math.random()*N); c=Math.floor(Math.random()*(N-w.length)); }
+    else { r=Math.floor(Math.random()*(N-w.length)); c=Math.floor(Math.random()*N); }
+    let ok=true;
+    for(let i=0;i<w.length;i++){
+      const rr=r+d[0]*i, cc=c+d[1]*i;
+      if(sopa.grid[rr][cc]!==w[i]){ ok=false; break; }
+    }
+    if(ok){
+      const cells=[];
+      for(let i=0;i<w.length;i++){
+        const rr=r+d[0]*i, cc=c+d[1]*i;
+        sopa.grid[rr][cc]=w[i];
+        cells.push({r:rr,c:cc});
+      }
+      sopa.placed.push({word:w, cells:cells});
+      return true;
+    }
+  }
+  return false;
+}
+function sopaRender(){
+  const container=document.getElementById('sopaGrid');
+  container.innerHTML='';
+  const N=10;
+  for(let r=0;r<N;r++){
+    for(let c=0;c<N;c++){
+      const cell=document.createElement('div');
+      cell.className='sopa-cell';
+      cell.textContent=sopa.grid[r][c];
+      cell.setAttribute('data-r',r);
+      cell.setAttribute('data-c',c);
+      const isFound=sopa.foundWords.some(w=>{
+        const p=sopa.placed.find(x=>x.word===w);
+        return p && p.cells.some(cc=>cc.r===r && cc.c===c);
+      });
+      if(isFound) cell.classList.add('found');
+      else if(sopa.selected.some(p=>p.r===r && p.c===c)) cell.classList.add('selected');
+      cell.onclick=()=>sopaToggle(r,c);
+      container.appendChild(cell);
+    }
+  }
+}
+function sopaToggle(r,c){
+  if(sopa.foundWords.some(w=>{
+    const p=sopa.placed.find(x=>x.word===w);
+    return p && p.cells.some(cc=>cc.r===r && cc.c===c);
+  })) return;
+  const idx=sopa.selected.findIndex(p=>p.r===r && p.c===c);
+  if(idx>=0) sopa.selected.splice(idx,1);
+  else sopa.selected.push({r:r,c:c});
+  sopaRender();
+}
+function sopaCheck(){
+  if(sopa.selected.length===0) return;
+  const selSet=new Set(sopa.selected.map(p=>`${p.r},${p.c}`));
+  let matched=null;
+  for(const pw of sopa.placed){
+    if(sopa.foundWords.includes(pw.word)) continue;
+    const pwSet=new Set(pw.cells.map(p=>`${p.r},${p.c}`));
+    if(selSet.size===pwSet.size && [...selSet].every(x=>pwSet.has(x))){
+      matched=pw; break;
+    }
+  }
+  if(matched){
+    sopa.foundWords.push(matched.word);
+    sopa.selected=[];
+    sopaRender();
+    updateSopaUI();
+    if(sopa.foundWords.length===sopa.placed.length){
+      setTimeout(()=>{ alert('¡Completaste la sopa de letras! 🏆'); showHome(); }, 250);
+    }
+  } else {
+    sopa.selected=[];
+    sopaRender();
+  }
+}
+function sopaReset(){
+  sopa.selected=[];
+  sopaRender();
+}
+function updateSopaUI(){
+  document.getElementById('sopaStatus').textContent=`Encontradas: ${sopa.foundWords.length}/${sopa.placed.length}`;
+  const html=sopa.placed.map(p=>`${p.word}${sopa.foundWords.includes(p.word)?' ✅':' ❓'}`).join(' · ');
+  document.getElementById('sopaList').innerHTML='Palabras: '+html;
+}
+
+/* ====================== JUEGO 4: LÚCETE ====================== */
+let lucete={running:false,timeLeft:60,score:0,interval:null};
+function initLuceteUI(){
+  document.getElementById('luceteStatus').textContent='Tiempo: 60 | Puntos: 0';
+  document.getElementById('luceteResult').textContent='';
+  document.getElementById('luceteArea').innerHTML='';
+}
+function luceteStart(){
+  if(lucete.running) return;
+  lucete.running=true; lucete.timeLeft=60; lucete.score=0;
+  const area=document.getElementById('luceteArea');
+  area.innerHTML='';
+  document.getElementById('luceteResult').textContent='';
+  updateLuceteStatus();
+  lucete.interval=setInterval(()=>{
+    lucete.timeLeft--;
+    updateLuceteStatus();
+    if(lucete.timeLeft<=0) luceteEnd();
+  },1000);
+  spawnLuceteTarget();
+}
+function spawnLuceteTarget(){
+  if(!lucete.running) return;
+  const area=document.getElementById('luceteArea');
+  const rect=area.getBoundingClientRect();
+  const t=document.createElement('div');
+  t.className='target';
+  t.textContent='⚡';
+  const x=Math.random()*(rect.width-56);
+  const y=Math.random()*(rect.height-56);
+  t.style.left=x+'px';
+  t.style.top=y+'px';
+  t.onclick=()=>{
+    if(!lucete.running) return;
+    lucete.score++;
+    t.remove();
+    updateLuceteStatus();
+    setTimeout(spawnLuceteTarget, 180);
+  };
+  setTimeout(()=>{
+    if(t.parentNode){
+      t.remove();
+      if(lucete.running) setTimeout(spawnLuceteTarget, 180);
+    }
+  }, 1050);
+  area.appendChild(t);
+}
+function updateLuceteStatus(){
+  document.getElementById('luceteStatus').textContent=`Tiempo: ${lucete.timeLeft} | Puntos: ${lucete.score}`;
+}
+function luceteEnd(){
+  lucete.running=false;
+  if(lucete.interval) clearInterval(lucete.interval);
+  document.getElementById('luceteArea').innerHTML='';
+  let msg='';
+  if(lucete.score>=30) msg='¡Increíble! 🔥';
+  else if(lucete.score>=15) msg='Bien hecho 👏';
+  else msg='Sigue practicando 💪';
+  document.getElementById('luceteResult').textContent=`${msg} Puntos: ${lucete.score}`;
+}
+</script>
+</body>
+</html>
